@@ -108,7 +108,7 @@
 <script>
 'use strict';
 (() => {
-  // Ape Jump 2.4 — fixed-step simulation, original procedural art/audio.
+  // Ape Jump 2.5 — fixed-step simulation, original procedural art/audio.
   let W=480;
   const H=270,GROUND=260,STEP=1/120,GRAVITY=1800,JUMP=-660,START_SPEED=120,MAX_SPEED=240;
   const $=id=>document.getElementById(id), canvas=$('gameCanvas'), ctx=canvas.getContext('2d');
@@ -198,22 +198,59 @@
     if(weather!=='clear'){ctx.save();ctx.globalAlpha=.35;const n=weather==='storm'?72:40;for(let i=0;i<n;i++){const x=((i*91-elapsed*95)%W+W)%W,y=(i*47+elapsed*(weather==='storm'?270:185))%H;line(x,y,x-4,y+10,'#d8ebff',.7);}ctx.restore();}if(!reduced&&elapsed<flashUntil){ctx.globalAlpha=.10*(flashUntil-elapsed)/.25;rect(0,0,W,H,'#e5efff');ctx.globalAlpha=1;}
   }
   function frame(now){const dt=clamp((now-last)/1000,0,.1);last=now;if(state==='running'){accumulator+=dt;while(accumulator>=STEP&&state==='running'){step(STEP);accumulator-=STEP;}draw();}requestAnimationFrame(frame);}
-  let fullscreenGuard=false,guardTimer=0,guardDeadline=0,fullscreenEntering=false;
-  const FULLSCREEN_SETTLE_MS=8000;
+  // A bounded, wall-clock guard independent of orientation promises and resizes.
+  let fullscreenGuard=false,guardTimer=0,guardDeadline=0;
+  let nativeFull=false,enterRequest=null;
+  const FULLSCREEN_SETTLE_MS=8000, FULLSCREEN_REQUEST_MS=2500;
   function guardFullscreen(){
     pauseGame();fullscreenGuard=true;action.disabled=true;pause.disabled=true;
     guardDeadline=performance.now()+FULLSCREEN_SETTLE_MS;clearTimeout(guardTimer);
     const notice=$('fullscreenNotice');notice.hidden=false;
-    function tick(){const remaining=Math.ceil((guardDeadline-performance.now())/1000);if(remaining>0||fullscreenEntering){notice.textContent=fullscreenEntering?'Preparing fullscreen…':`Wait for the browser message to clear · ${remaining}s`;guardTimer=setTimeout(tick,150);return;}fullscreenGuard=false;notice.textContent='Start or resume when the browser message is gone.';notice.hidden=false;action.disabled=false;pause.disabled=state!=='paused'&&state!=='running';}
+    function tick(){
+      const remaining=Math.ceil((guardDeadline-performance.now())/1000);
+      if(remaining>0){notice.textContent=`Wait for the browser message to clear · ${remaining}s`;guardTimer=setTimeout(tick,Math.min(150,guardDeadline-performance.now()));return;}
+      fullscreenGuard=false;notice.textContent='Start or resume when the browser message is gone.';
+      action.disabled=false;pause.disabled=state!=='paused'&&state!=='running';
+    }
     tick();
   }
+  function clearGuard(){clearTimeout(guardTimer);fullscreenGuard=false;action.disabled=false;pause.disabled=state!=='paused'&&state!=='running';$('fullscreenNotice').hidden=true;}
   function syncFull(){const active=!!document.fullscreenElement||main.classList.contains('expanded');full.textContent=active?'Exit fullscreen':'Fullscreen';full.setAttribute('aria-pressed',String(active));resize();}
-  async function toggleFull(){if(document.fullscreenElement){pauseGame();try{await document.exitFullscreen();}catch{}return;}if(main.classList.contains('expanded')){pauseGame();main.classList.remove('expanded');syncFull();return;}fullscreenEntering=true;guardFullscreen();try{if(!main.requestFullscreen)throw Error('Unsupported');await main.requestFullscreen();try{await screen.orientation?.lock?.('landscape');}catch{}}catch{main.classList.add('expanded');}finally{fullscreenEntering=false;guardFullscreen();syncFull();}}
-  document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement){guardFullscreen();}else{pauseGame();try{screen.orientation?.unlock?.();}catch{}}syncFull();});full.addEventListener('click',toggleFull);
+  function finishRequest(){if(!enterRequest)return;clearTimeout(enterRequest.timer);enterRequest=null;full.disabled=false;}
+  function onFullscreenChange(){
+    const active=!!document.fullscreenElement;
+    if(active!==nativeFull){
+      nativeFull=active;
+      if(active){
+        finishRequest();main.classList.remove('expanded');guardFullscreen();
+        // Orientation lock is optional. Some mobile browsers never settle its promise.
+        try{Promise.resolve(screen.orientation?.lock?.('landscape')).catch(()=>{});}catch{}
+      }else{pauseGame();clearGuard();try{screen.orientation?.unlock?.();}catch{}}
+    }
+    syncFull();
+  }
+  function toggleFull(){
+    if(document.fullscreenElement){pauseGame();try{Promise.resolve(document.exitFullscreen()).catch(()=>{});}catch{}return;}
+    if(main.classList.contains('expanded')){pauseGame();main.classList.remove('expanded');clearGuard();syncFull();return;}
+    if(enterRequest)return;
+    guardFullscreen();full.disabled=true;
+    const request={timer:0};enterRequest=request;
+    function fallback(){
+      if(enterRequest!==request)return;
+      if(document.fullscreenElement){onFullscreenChange();return;}
+      finishRequest();main.classList.add('expanded');guardFullscreen();syncFull();
+    }
+    request.timer=setTimeout(fallback,FULLSCREEN_REQUEST_MS);
+    try{
+      if(!main.requestFullscreen){fallback();return;}
+      Promise.resolve(main.requestFullscreen()).then(()=>{if(document.fullscreenElement)onFullscreenChange();else fallback();},fallback);
+    }catch{fallback();}
+  }
+  document.addEventListener('fullscreenchange',onFullscreenChange);full.addEventListener('click',toggleFull);
   action.addEventListener('click',()=>{if(fullscreenGuard)return;if(state==='paused')resumeGame();else if(state!=='running')begin();canvas.focus({preventScroll:true});});pause.addEventListener('click',()=>state==='paused'?resumeGame():pauseGame());sound.addEventListener('click',()=>{muted=!muted;save('apeJump.muted',muted);syncSound();});
   document.addEventListener('pointerdown',e=>{if(state!=='running'||!e.isPrimary||e.button!==0)return;if(e.target instanceof Element&&e.target.closest('button,a,input,textarea,select,label,[role=button],[contenteditable=true]'))return;e.preventDefault();jump();});
   document.addEventListener('keydown',e=>{if(fullscreenGuard)return;if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('button,a,input,textarea,select'))return;if(['Space','ArrowUp','KeyW'].includes(e.code)){e.preventDefault();if(state==='ready'||state==='over')begin();else if(state==='paused')resumeGame();else jump();}else if(e.code==='KeyP'||e.code==='Escape'){e.preventDefault();if(state==='paused')resumeGame();else pauseGame();}});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();});window.addEventListener('blur',pauseGame);window.addEventListener('resize',()=>{resize();if(fullscreenGuard)guardFullscreen();});if('ResizeObserver'in window)new ResizeObserver(resize).observe(canvas);for(const img of Object.values(art))img.addEventListener('load',draw);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();});window.addEventListener('blur',pauseGame);window.addEventListener('resize',resize);if('ResizeObserver'in window)new ResizeObserver(resize).observe(canvas);for(const img of Object.values(art))img.addEventListener('load',draw);
   $('best').textContent=best;reset();syncEmpire();syncSound();resize();last=performance.now();requestAnimationFrame(frame);
 })();
 </script>
