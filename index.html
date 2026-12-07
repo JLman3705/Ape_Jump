@@ -78,6 +78,11 @@
       .overlay h2 {font-size:clamp(18px,7dvh,38px);} .overlay p {font-size:clamp(11px,3.5dvh,16px);}
       footer .developer { padding:3px 7px; }
     }
+    /* Android's native fullscreen hint overlays the bottom of the viewport.
+       Keep the entire playable ground above that area, even after resuming. */
+    @media (orientation:landscape) and (pointer:coarse) {
+      main:fullscreen { padding-bottom: max(64px, calc(env(safe-area-inset-bottom) + 48px)); }
+    }
   </style>
 </head>
 <body>
@@ -103,7 +108,7 @@
 <script>
 'use strict';
 (() => {
-  // Ape Jump 2.3 — fixed-step simulation, original procedural art/audio.
+  // Ape Jump 2.4 — fixed-step simulation, original procedural art/audio.
   let W=480;
   const H=270,GROUND=260,STEP=1/120,GRAVITY=1800,JUMP=-660,START_SPEED=120,MAX_SPEED=240;
   const $=id=>document.getElementById(id), canvas=$('gameCanvas'), ctx=canvas.getContext('2d');
@@ -136,10 +141,10 @@
   function fillEnemies(){let x=enemies.length?enemies[enemies.length-1].x:W;while(x<W+380){x+=Math.max(140,speed*1.04)+rand(30,115);enemies.push(enemy(x));}}
   function reset(){monkey={x:40,y:GROUND-36,w:32,h:36,vy:0,grounded:true};enemies=[enemy(290,'snake')];trees=[{x:240}];clouds=[{x:100,y:25,w:112,image:art.cloud1}];plane=null;token=null;shieldUntil=0;score=elapsed=0;speed=START_SPEED;nextPlane=6;nextTree=.7;nextCloud=.3;nextToken=rand(10,15);weather='clear';nextWeather=rand(13,20);weatherSince=0;thunderAt=Infinity;flashUntil=0;toastUntil=0;musicBeat=nextBeat=0;$('score').textContent='0';$('shield').hidden=$('toast').hidden=true;fillEnemies();}
   function showOverlay(t,d,l){$('message').textContent=t;$('detail').textContent=d;action.textContent=l;overlay.hidden=false;}
-  function begin(){if(fullscreenGuard)return;reset();state='running';accumulator=0;last=performance.now();overlay.hidden=true;pause.disabled=false;pause.textContent='Pause';audioReady();draw();}
+  function begin(){if(fullscreenGuard)return;reset();state='running';accumulator=0;last=performance.now();overlay.hidden=true;$('fullscreenNotice').hidden=true;pause.disabled=false;pause.textContent='Pause';audioReady();draw();}
   function jump(){if(state!=='running'||!monkey.grounded)return;monkey.vy=JUMP;monkey.grounded=false;audioReady();effect('jump');}
   function pauseGame(){if(state!=='running')return;state='paused';if(ac)ac.suspend().catch(()=>{});pause.textContent='Resume';showOverlay('Paused','Your empire is waiting.','Resume');}
-  function resumeGame(){if(state!=='paused'||document.hidden||fullscreenGuard)return;state='running';accumulator=0;last=performance.now();overlay.hidden=true;pause.textContent='Pause';audioReady();}
+  function resumeGame(){if(state!=='paused'||document.hidden||fullscreenGuard)return;state='running';accumulator=0;last=performance.now();overlay.hidden=true;$('fullscreenNotice').hidden=true;pause.textContent='Pause';audioReady();}
   function gameOver(){state='over';effect('over');pause.disabled=true;$('shield').hidden=true;showOverlay('Game over',`Run: ${score} · Best: ${best} · Empire: ${empire.toLocaleString()}`,'Restart');}
   function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
   function hitbox(){return{x:monkey.x+7,y:monkey.y+5,w:monkey.w-14,h:monkey.h-9};}
@@ -158,11 +163,25 @@
     if(elapsed>=toastUntil)$('toast').hidden=true;soundtrack();
   }
   function image(img,x,y,w,h){if(loaded(img))ctx.drawImage(img,x,y,w,h??w*img.naturalHeight/img.naturalWidth);}
-  // Some original sprites include transparent padding underneath the trunk.
-  let treeBottom=1;
-  function measureTree(){if(!loaded(art.tree))return;try{const c=document.createElement('canvas');c.width=art.tree.naturalWidth;c.height=art.tree.naturalHeight;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(art.tree,0,0);const a=g.getImageData(0,0,c.width,c.height).data;outer:for(let y=c.height-1;y>=0;y--){for(let x=0;x<c.width;x++){if(a[(y*c.width+x)*4+3]>80){treeBottom=(y+1)/c.height;break outer;}}}}catch{treeBottom=1;}draw();}
-  function treeDraw(t){if(loaded(art.tree)){image(art.tree,t.x,GROUND-140*treeBottom,116,140);}}
-  art.tree.addEventListener('load',measureTree);if(loaded(art.tree))measureTree();
+  // Align each animation frame's visible feet (and the tree trunk) to the
+  // physics ground. Transparent image padding must not move the character.
+  const spriteBottom=new WeakMap();
+  function measureBottom(img){
+    if(!loaded(img))return;
+    let bottom=1;
+    try {
+      const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+      const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);
+      const a=g.getImageData(0,0,c.width,c.height).data;
+      outer:for(let y=c.height-1;y>=0;y--){for(let x=0;x<c.width;x++){
+        if(a[(y*c.width+x)*4+3]>128){bottom=(y+1)/c.height;break outer;}
+      }}
+    }catch{}
+    spriteBottom.set(img,bottom);draw();
+  }
+  function bottomOf(img){return spriteBottom.get(img)??1;}
+  function treeDraw(t){if(loaded(art.tree))image(art.tree,t.x,GROUND-140*bottomOf(art.tree),116,140);}
+  for(const img of [art.tree,art.run1,art.run2]){img.addEventListener('load',()=>measureBottom(img));if(loaded(img))measureBottom(img);}
   function ellipse(x,y,rx,ry,c){ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();}
   function line(x1,y1,x2,y2,c,w=2){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
   function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h);}
@@ -174,26 +193,27 @@
   function enemyDraw(e){if(e.defeated)return;ctx.save();ctx.translate(e.x,GROUND);const walk=Math.sin(elapsed*13+e.x*.035);if(e.type==='snake'){ctx.strokeStyle='#284d23';ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(32,-3);ctx.quadraticCurveTo(22,-11+walk*3,16,-5);ctx.quadraticCurveTo(9,0,6,-8);ctx.stroke();ellipse(6,-9,7,5,'#528938');ellipse(3,-10,1.4,1.4,'#ffec9b');ellipse(3,-10,.6,.9,'#201a15');line(0,-7,-4,-7,'#d83f44',.8);}else if(e.type==='bear'){ellipse(25,-16,19,12,'#6a4130');ellipse(11,-21,10,10,'#80533c');ellipse(5,-29,4,4,'#6a4130');ellipse(15,-30,4,4,'#6a4130');ellipse(4,-18,6,5,'#a77d5c');ellipse(0,-19,2,2,'#2a211c');ellipse(7,-23,1.3,1.3,'#171411');line(15,-8,13+walk*4,-1,'#5c392a',7);line(32,-8,33-walk*4,-1,'#5c392a',7);}else{line(10,-13,6+walk*4,-1,'#3e3132',4);line(17,-13,20-walk*4,-1,'#3e3132',4);rect(8,-26,12,14,'#963e38');ellipse(14,-30,6,6,'#d9a36e');rect(8,-37,12,3,'#5b4233');line(10,-31,13,-30,'#3b2824',1);line(16,-30,19,-31,'#3b2824',1);line(9,-23,3,-17,'#d9a36e',3);line(20,-23,24,-16,'#d9a36e',3);line(23,-2,23,-33,'#765033',2);for(const dx of [-3,0,3])line(23+dx,-33,23+dx,-39,'#c7cbd0',1.3);line(20,-33,26,-33,'#c7cbd0',1.3);}ctx.restore();}
   function draw(){if(!monkey)return;ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);sky();for(const c of clouds)image(c.image,c.x,c.y,c.w);if(plane)image(art.plane,plane.x,0,300);scenery();for(const t of trees)treeDraw(t);rect(0,GROUND,W,H-GROUND,'#263f25');rect(0,GROUND-1,W,3,'#4d9d42');for(const e of enemies)enemyDraw(e);
     if(token){const x=token.x,y=token.y+Math.sin(elapsed*3)*5;ctx.save();ctx.shadowColor='#ff515d';ctx.shadowBlur=8;ellipse(x,y,20,14,'#8f1626');ctx.shadowBlur=0;ellipse(x,y,18,12,'#dd3546');ctx.strokeStyle='#ff9b9b';ctx.lineWidth=.8;ctx.beginPath();ctx.ellipse(x,y,16.5,10.5,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 13px system-ui';ctx.fillText('Web3',x,y+.4);ctx.restore();}
-    const sprite=!monkey.grounded||Math.floor(elapsed*6)%2===0?art.run1:art.run2;if(loaded(sprite))image(sprite,monkey.x,monkey.y,monkey.w,monkey.h);else{ellipse(monkey.x+16,monkey.y+19,12,14,'#804923');ellipse(monkey.x+20,monkey.y+9,10,9,'#b58253');}
+    const sprite=!monkey.grounded||Math.floor(elapsed*6)%2===0?art.run1:art.run2;if(loaded(sprite))image(sprite,monkey.x,monkey.y+monkey.h*(1-bottomOf(sprite)),monkey.w,monkey.h);else{ellipse(monkey.x+16,monkey.y+22,12,14,'#804923');ellipse(monkey.x+20,monkey.y+12,10,9,'#b58253');}
     if(shieldUntil>elapsed){ctx.save();const x=monkey.x+16,y=monkey.y+18;ctx.strokeStyle='#ff9fa6';ctx.lineWidth=2;ctx.shadowColor='#ff5268';ctx.shadowBlur=8;ctx.beginPath();ctx.arc(x,y,25,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0;ellipse(x,y,24,24,'rgba(255,75,104,.13)');for(let j=0;j<3;j++){const a=elapsed*3+j*Math.PI*2/3;ellipse(x+25*Math.cos(a),y+25*Math.sin(a),2,2,'#fff2cf');}ctx.restore();}
     if(weather!=='clear'){ctx.save();ctx.globalAlpha=.35;const n=weather==='storm'?72:40;for(let i=0;i<n;i++){const x=((i*91-elapsed*95)%W+W)%W,y=(i*47+elapsed*(weather==='storm'?270:185))%H;line(x,y,x-4,y+10,'#d8ebff',.7);}ctx.restore();}if(!reduced&&elapsed<flashUntil){ctx.globalAlpha=.10*(flashUntil-elapsed)/.25;rect(0,0,W,H,'#e5efff');ctx.globalAlpha=1;}
   }
   function frame(now){const dt=clamp((now-last)/1000,0,.1);last=now;if(state==='running'){accumulator+=dt;while(accumulator>=STEP&&state==='running'){step(STEP);accumulator-=STEP;}draw();}requestAnimationFrame(frame);}
-  let fullscreenGuard=false,guardTimer=0,guardDeadline=0;
+  let fullscreenGuard=false,guardTimer=0,guardDeadline=0,fullscreenEntering=false;
+  const FULLSCREEN_SETTLE_MS=8000;
   function guardFullscreen(){
     pauseGame();fullscreenGuard=true;action.disabled=true;pause.disabled=true;
-    guardDeadline=performance.now()+5000;clearTimeout(guardTimer);
+    guardDeadline=performance.now()+FULLSCREEN_SETTLE_MS;clearTimeout(guardTimer);
     const notice=$('fullscreenNotice');notice.hidden=false;
-    function tick(){const remaining=Math.ceil((guardDeadline-performance.now())/1000);if(remaining>0){notice.textContent=`Fullscreen settling… ${remaining}s`;guardTimer=setTimeout(tick,150);return;}fullscreenGuard=false;notice.hidden=true;action.disabled=false;pause.disabled=state!=='paused'&&state!=='running';}
+    function tick(){const remaining=Math.ceil((guardDeadline-performance.now())/1000);if(remaining>0||fullscreenEntering){notice.textContent=fullscreenEntering?'Preparing fullscreen…':`Wait for the browser message to clear · ${remaining}s`;guardTimer=setTimeout(tick,150);return;}fullscreenGuard=false;notice.textContent='Start or resume when the browser message is gone.';notice.hidden=false;action.disabled=false;pause.disabled=state!=='paused'&&state!=='running';}
     tick();
   }
   function syncFull(){const active=!!document.fullscreenElement||main.classList.contains('expanded');full.textContent=active?'Exit fullscreen':'Fullscreen';full.setAttribute('aria-pressed',String(active));resize();}
-  async function toggleFull(){if(document.fullscreenElement){pauseGame();try{await document.exitFullscreen();}catch{}return;}if(main.classList.contains('expanded')){pauseGame();main.classList.remove('expanded');syncFull();return;}guardFullscreen();try{if(!main.requestFullscreen)throw Error('Unsupported');await main.requestFullscreen();try{await screen.orientation?.lock?.('landscape');}catch{}}catch{main.classList.add('expanded');}syncFull();}
+  async function toggleFull(){if(document.fullscreenElement){pauseGame();try{await document.exitFullscreen();}catch{}return;}if(main.classList.contains('expanded')){pauseGame();main.classList.remove('expanded');syncFull();return;}fullscreenEntering=true;guardFullscreen();try{if(!main.requestFullscreen)throw Error('Unsupported');await main.requestFullscreen();try{await screen.orientation?.lock?.('landscape');}catch{}}catch{main.classList.add('expanded');}finally{fullscreenEntering=false;guardFullscreen();syncFull();}}
   document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement){guardFullscreen();}else{pauseGame();try{screen.orientation?.unlock?.();}catch{}}syncFull();});full.addEventListener('click',toggleFull);
-  action.addEventListener('click',()=>{if(state==='paused')resumeGame();else if(state!=='running')begin();canvas.focus({preventScroll:true});});pause.addEventListener('click',()=>state==='paused'?resumeGame():pauseGame());sound.addEventListener('click',()=>{muted=!muted;save('apeJump.muted',muted);syncSound();});
+  action.addEventListener('click',()=>{if(fullscreenGuard)return;if(state==='paused')resumeGame();else if(state!=='running')begin();canvas.focus({preventScroll:true});});pause.addEventListener('click',()=>state==='paused'?resumeGame():pauseGame());sound.addEventListener('click',()=>{muted=!muted;save('apeJump.muted',muted);syncSound();});
   document.addEventListener('pointerdown',e=>{if(state!=='running'||!e.isPrimary||e.button!==0)return;if(e.target instanceof Element&&e.target.closest('button,a,input,textarea,select,label,[role=button],[contenteditable=true]'))return;e.preventDefault();jump();});
-  document.addEventListener('keydown',e=>{if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('button,a,input,textarea,select'))return;if(['Space','ArrowUp','KeyW'].includes(e.code)){e.preventDefault();if(state==='ready'||state==='over')begin();else if(state==='paused')resumeGame();else jump();}else if(e.code==='KeyP'||e.code==='Escape'){e.preventDefault();if(state==='paused')resumeGame();else pauseGame();}});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();});window.addEventListener('blur',pauseGame);window.addEventListener('resize',resize);if('ResizeObserver'in window)new ResizeObserver(resize).observe(canvas);for(const img of Object.values(art))img.addEventListener('load',draw);
+  document.addEventListener('keydown',e=>{if(fullscreenGuard)return;if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('button,a,input,textarea,select'))return;if(['Space','ArrowUp','KeyW'].includes(e.code)){e.preventDefault();if(state==='ready'||state==='over')begin();else if(state==='paused')resumeGame();else jump();}else if(e.code==='KeyP'||e.code==='Escape'){e.preventDefault();if(state==='paused')resumeGame();else pauseGame();}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();});window.addEventListener('blur',pauseGame);window.addEventListener('resize',()=>{resize();if(fullscreenGuard)guardFullscreen();});if('ResizeObserver'in window)new ResizeObserver(resize).observe(canvas);for(const img of Object.values(art))img.addEventListener('load',draw);
   $('best').textContent=best;reset();syncEmpire();syncSound();resize();last=performance.now();requestAnimationFrame(frame);
 })();
 </script>
