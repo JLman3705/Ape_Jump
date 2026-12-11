@@ -40,7 +40,7 @@
     .overlay p { margin: 0; font-size: clamp(12px, 2.5vw, 16px); }
     .overlay button { background: #f5da73; color: #172015; border: 0; justify-self: center; min-width: 110px; }
     footer { margin-top: 9px; font-size: 12px; color: #c4d0be; }
-    footer a { color: #f5da73; text-decoration: none; }
+    .header-links a { color: #f5da73; text-decoration: none; }
     @media (max-height: 450px) and (orientation: landscape) { body { padding: 4px; } header { margin-bottom: 4px; } footer { margin-top: 4px; } main { width: min(960px, 100%, max(260px, calc((100dvh - 103px) * 16 / 9))); } }
   
     .controls { display:flex; gap:5px; flex-wrap:wrap; }
@@ -62,8 +62,8 @@
       main:fullscreen header, main:fullscreen footer, main:fullscreen .empire, main:fullscreen .stage, main.expanded header, main.expanded footer, main.expanded .empire, main.expanded .stage {width:min(100%,calc((100dvh - 116px)*16/9));}
     }
     /* Use the whole visible viewport in landscape, without stretching sprites. */
-    .footer-links { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; }
-    footer .developer { display:inline-flex; align-items:center; border:1px solid #4a6147; background:#29382a; border-radius:7px; padding:5px 9px; color:#fff; font-weight:700; }
+    .header-links { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; }
+    .header-links .developer { display:inline-flex; align-items:center; border:1px solid #4a6147; background:#29382a; border-radius:7px; padding:5px 9px; color:#fff; font-weight:700; }
     #fullscreenNotice { color:#f5da73; font-size:12px; }
     main:fullscreen, main.expanded { box-sizing:border-box; width:100%; height:100%; max-width:none; padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left)); gap:4px; }
     main:fullscreen header, main:fullscreen footer, main:fullscreen .empire, main:fullscreen .stage, main.expanded header, main.expanded footer, main.expanded .empire, main.expanded .stage { width:100%; }
@@ -78,7 +78,7 @@
       header { gap:4px; } h1 { font-size:17px; } .scores strong {font-size:15px;} .scores span {font-size:9px;}
       button { min-height:30px; padding:4px 7px; font-size:12px; } .empire { gap:2px 6px; } .empire strong {font-size:13px;} .empire small, footer {font-size:10px;}
       .overlay h2 {font-size:clamp(18px,7dvh,38px);} .overlay p {font-size:clamp(11px,3.5dvh,16px);}
-      footer .developer { padding:3px 7px; }
+      .header-links .developer { padding:3px 7px; }
     }
     /* The fullscreen countdown now protects against the native hint. */
     @media (orientation:landscape) and (pointer:coarse) {
@@ -118,6 +118,16 @@
     main.virtual-landscape .overlay h2 {font-size:clamp(18px,7vw,38px);}
     main.virtual-landscape .overlay p {font-size:clamp(11px,3.5vw,16px);max-width:min(90dvh,600px);}
     main.virtual-landscape .shield, main.virtual-landscape .toast {font-size:12px;}
+    /* Keep external links away from the lower tap-to-jump area. */
+    html, body, main { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+    .header-links { font-size:12px; }
+    .header-links a { touch-action:manipulation; -webkit-user-drag:none; }
+    @media (orientation:portrait) { .header-links { flex-basis:100%; } }
+    @media (orientation:landscape) and (max-height:600px), (orientation:landscape) and (pointer:coarse) {
+      .header-links {font-size:10px; gap:4px 8px;}
+    }
+    /* Retain the full gameplay canvas in native and simulated fullscreen. */
+    main:fullscreen .header-links, main.expanded .header-links {display:none;}
   </style>
 </head>
 <body>
@@ -126,6 +136,7 @@
     <h1>Ape Jump</h1>
     <div class="scores"><div><span id="runLabel">Run points</span><strong id="score">0</strong></div><div><span id="bestLabel">Best</span><strong id="best">0</strong></div></div>
     <div class="controls"><button id="sound" type="button" aria-pressed="true">Sound on</button> <button id="pause" type="button" disabled>Pause</button><button id="fullscreen" type="button">Fullscreen</button><select id="language" aria-label="Language"></select></div>
+    <div class="header-links"><a href="https://www.buymeacoffee.com/jlman3705" target="_blank" rel="noopener noreferrer" id="support">Support Ape Jump</a><a class="developer" href="https://play.google.com/store/apps/dev?id=5425627770999896124" target="_blank" rel="noopener noreferrer" id="developer">Google Play · Our Apps</a></div>
   </header>
   <div class="empire"><div><span id="empireLabel">Points Towards the Empire</span> · <strong id="empirePoints">0</strong></div><strong id="rank">Lone Ape</strong><progress id="empireProgress" value="0" max="100" aria-label="Empire progress"></progress><small id="nextRank">Next: Ape Tribe</small></div>
   <div class="stage">
@@ -138,12 +149,12 @@
       <small id="fullscreenNotice" hidden aria-live="polite"></small>
     </div>
   </div>
-  <footer><span id="instructions">Tap anywhere / Space / ↑ to jump · P to pause</span><div class="footer-links"><a href="https://www.buymeacoffee.com/jlman3705" target="_blank" rel="noopener noreferrer" id="support">Support Ape Jump</a><a class="developer" href="https://play.google.com/store/apps/dev?id=5425627770999896124" target="_blank" rel="noopener noreferrer" id="developer">Google Play · Our Apps</a></div></footer>
+  <footer><span id="instructions">Tap anywhere / Space / ↑ to jump · P to pause</span></footer>
 </main>
 <script>
 'use strict';
 (() => {
-  // Ape Jump 3.1 — fixed-step simulation, original procedural art/audio; mobile audio recovery.
+  // Ape Jump 3.3 — top links and touch-selection protection; preserves landscape fallback and audio recovery.
   let W=480;
   // Uniform landscape camera zoom, anchored at the bottom of the world.
   // Keep physics, collision bounds and movement in unchanged world units.
@@ -458,6 +469,10 @@
   screen.orientation?.addEventListener?.('change',syncLandscape);
   window.visualViewport?.addEventListener('resize',syncLandscape);
   action.addEventListener('click',()=>{if(fullscreenGuard)return;if(state==='paused')resumeGame();else if(state!=='running')begin();canvas.focus({preventScroll:true});});pause.addEventListener('click',()=>state==='paused'?resumeGame():pauseGame());sound.addEventListener('click',()=>{muted=!muted;save('apeJump.muted',muted);pendingEffect=null;syncSound();if(!muted){audioReady();if(state!=='paused')effect('confirm');}});
+  // Prevent long presses, text selection and drag gestures from disrupting play.
+  document.addEventListener('selectstart',e=>{if(!(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable=true]')))e.preventDefault();});
+  document.addEventListener('contextmenu',e=>{if(state==='running'&&!(e.target instanceof Element&&e.target.closest('button,a,input,textarea,select,[contenteditable=true]')))e.preventDefault();});
+  document.addEventListener('dragstart',e=>{if(state==='running')e.preventDefault();});
   document.addEventListener('pointerdown',e=>{if(state!=='running'||!e.isPrimary||e.button!==0)return;if(e.target instanceof Element&&e.target.closest('button,a,input,textarea,select,label,[role=button],[contenteditable=true]'))return;e.preventDefault();jump();});
   document.addEventListener('pointerup',e=>{if(e.isPrimary&&state==='running'&&!muted)audioReady();},true);
   document.addEventListener('keydown',e=>{if(fullscreenGuard)return;if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('button,a,input,textarea,select'))return;if(state==='running'&&!muted)audioReady();if(['Space','ArrowUp','KeyW'].includes(e.code)){e.preventDefault();if(state==='ready'||state==='over'||state==='won')begin();else if(state==='paused')resumeGame();else jump();}else if(e.code==='KeyP'||e.code==='Escape'){e.preventDefault();if(state==='paused')resumeGame();else pauseGame();}});
