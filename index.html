@@ -152,6 +152,10 @@
     .toast {border:1px solid #b88c48;background:#251f13ed;}
     main.expanded header,main.expanded .empire {padding:2px 5px;}
     @media (orientation:landscape) and (max-height:600px) {header,.empire {padding:2px 5px;}}
+    /* Portrait only: a slightly taller canvas without sacrificing obstacle visibility. */
+    @media (orientation:portrait) {
+      main:not(.expanded):not(:fullscreen) .stage { aspect-ratio:25 / 16; }
+    }
   </style>
 </head>
 <body>
@@ -178,7 +182,7 @@
 <script>
 'use strict';
 (() => {
-  // Ape Jump 3.8 — blockchain grips and overhead swing artwork, preserving 3.3 game mechanics and stored preferences.
+  // Ape Jump 3.9 — taller portrait canvas, preserving gameplay and stored preferences.
   let W=480;
   // Uniform landscape camera zoom, anchored at the bottom of the world.
   // Keep physics, collision bounds and movement in unchanged world units.
@@ -264,7 +268,7 @@
   function effect(name){if(muted)return;if(!ac||ac.state!=='running'){if(['jump','grab','release','confirm'].includes(name))pendingEffect={name,at:performance.now()};return;}switch(name){case'confirm':tone(440,.13,.13,'triangle');tone(660,.18,.11,'triangle',.10);break;case'victory':[262,330,392,523,659,784,1047].forEach((n,i)=>tone(n,.38,.075,'triangle',i*.12));[131,196,262].forEach(n=>tone(n,1.0,.045,'sine',.55));break;case'grab':tone(340,.12,.09,'triangle',0,600);break;case'release':tone(310,.2,.08,'triangle',0,740);break;case'bounce':tone(120,.25,.12,'triangle',0,650);tone(900,.15,.05,'sine',.08);break;case'clear':tone(523,.12,.06);tone(784,.18,.07,'triangle',.1);break;case'jump':tone(210,.14,.10,'triangle',0,480);break;case'token':[392,523,659,784].forEach((n,i)=>tone(n,.2,.10,'sine',i*.055));break;case'block':tone(180,.18,.11,'triangle',0,65);tone(660,.15,.06);noise(.13,.06,1600);break;case'over':tone(260,.28,.1,'triangle',0,105);noise(.24,.07,500);break;case'expire':tone(523,.18,.06,'sine',0,262);break;case'thunder':noise(.85,.13,240);tone(48,.7,.06,'sine',0,30);break;case'milestone':[262,330,392,523,659,784].forEach((n,i)=>tone(n,.26,.09,'triangle',i*.085));break;}}
   function soundtrack(){if(muted||!ac||ac.state!=='running'||elapsed<nextBeat)return;const melody=[0,7,12,7,3,7,10,7,0,5,12,5,3,7,10,5],bass=[0,0,-2,-2,-5,-5,-2,-2];const root=weather==='storm'?110:130.813;const i=musicBeat++;tone(root*2**(melody[i%16]/12)*2,.22,.075,'triangle');if(i%2===0){tone(root*2**(bass[Math.floor(i/4)%8]/12),.18,.11,'sine',0,root*.7);noise(.09,.045,360);}else noise(.045,.032,2600);nextBeat=elapsed+.28;}
   function syncSound(){sound.textContent=tr(muted?'off':'on');sound.setAttribute('aria-pressed',String(!muted));audioGain();}
-  function resize(){const r={width:canvas.clientWidth,height:canvas.clientHeight},d=Math.min(window.devicePixelRatio||1,3);if(r.width<1||r.height<1)return;const oldW=W;const zoom=(main.classList.contains('virtual-landscape')||window.matchMedia('(orientation: landscape)').matches)?LANDSCAPE_ZOOM:1;viewH=270/zoom;cameraTop=H-viewH;W=viewH*r.width/r.height;const cw=Math.max(1,Math.round(r.width*d)),ch=Math.max(1,Math.round(r.height*d));if(canvas.width!==cw)canvas.width=cw;if(canvas.height!==ch)canvas.height=ch;if(arrival&&state==='won'){const g=castleGeometry();monkey.x=g.x+g.w/2-monkey.w/2;}if(enemies&&W>oldW){fillEnemies();if(W-oldW>160){for(let x=oldW+45;x<W;x+=180)trees.push({x});}}draw();}
+  function resize(){const r={width:canvas.clientWidth,height:canvas.clientHeight},d=Math.min(window.devicePixelRatio||1,3);if(r.width<1||r.height<1)return;const oldW=W;const landscape=main.classList.contains('virtual-landscape')||window.matchMedia('(orientation: landscape)').matches;const portraitNormal=!landscape&&!main.classList.contains('expanded')&&!document.fullscreenElement;viewH=portraitNormal?Math.min(H,480*r.height/r.width):270/(landscape?LANDSCAPE_ZOOM:1);cameraTop=H-viewH;W=viewH*r.width/r.height;const cw=Math.max(1,Math.round(r.width*d)),ch=Math.max(1,Math.round(r.height*d));if(canvas.width!==cw)canvas.width=cw;if(canvas.height!==ch)canvas.height=ch;if(arrival&&state==='won'){const g=castleGeometry();monkey.x=g.x+g.w/2-monkey.w/2;}if(enemies&&W>oldW){fillEnemies();if(W-oldW>160){for(let x=oldW+45;x<W;x+=180)trees.push({x});}}draw();}
   const kinds=[{type:'snake',w:34,h:14},{type:'bear',w:45,h:30},{type:'mob',w:26,h:36}];
   function enemy(x,type){return {x,...(type?kinds.find(k=>k.type===type):kinds[Math.floor(Math.random()*kinds.length)]),passed:false,defeated:false};}
   function fillEnemies(){
