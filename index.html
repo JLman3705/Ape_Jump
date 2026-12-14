@@ -46,6 +46,8 @@
     .controls { display:flex; gap:5px; flex-wrap:wrap; }
     .empire { display:grid; grid-template-columns: 1fr auto; gap:4px 10px; margin: 0 0 8px; font-size:12px; color:#f5da73; }
     .empire strong { font-size:16px; }
+    .empire > div, #rank { min-width:0; overflow-wrap:anywhere; }
+    #rank { text-align:end; }
     .empire progress { width:100%; height:6px; grid-column:1/-1; accent-color:#e7b54c; }
     .empire small { color:#c4d0be; grid-column:1/-1; }
     .stage { isolation:isolate; }
@@ -235,11 +237,25 @@
   }
   languageSelect.addEventListener('change',()=>{languagePreference=languageSelect.value;save('apeJump.language',languagePreference);lang=languages[languagePreference]?languagePreference:(languages[deviceLang()]?deviceLang():'en');applyLanguage();});
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function rankIndex(){let i=0;while(i<ranks.length-1&&empire>=ranks[i+1][0])i++;return i;}
-  function syncEmpire(){const i=rankIndex(),r=ranks[i],next=ranks[i+1];$('empirePoints').textContent=empire.toLocaleString(lang);$('rank').textContent=rankIcons[i]+' '+rankName(i);$('empireProgress').max=next?next[0]-r[0]:1;$('empireProgress').value=next?empire-r[0]:1;$('nextRank').textContent=next?`${tr("next")}: ${rankIcons[i+1]} ${rankName(i+1)} · ${(next[0]-empire).toLocaleString(lang)}`:tr("max");}
+  const PRESTIGE_INTERVAL=1000;
+  const FINAL_RANK=ranks.length-1;
+  function rankIndex(){let i=0;while(i<FINAL_RANK&&empire>=ranks[i+1][0])i++;return i;}
+  function prestigeLevel(points=empire){return Math.max(0,Math.floor((points-ranks[FINAL_RANK][0])/PRESTIGE_INTERVAL));}
+  function rankDisplay(i,prestige=0){return (prestige>0?'⭐ ':'')+rankIcons[i]+' '+rankName(i)+(prestige>0?' '+prestige.toLocaleString(lang):'');}
+  function syncEmpire(){
+    const i=rankIndex(),p=prestigeLevel(),isEnd=i===FINAL_RANK;
+    const current=isEnd?ranks[FINAL_RANK][0]+p*PRESTIGE_INTERVAL:ranks[i][0];
+    const next=isEnd?current+PRESTIGE_INTERVAL:ranks[i+1][0];
+    const label=rankDisplay(i,p),nextLabel=isEnd?rankDisplay(i,p+1):rankDisplay(i+1);
+    const remaining=next-empire;
+    $('empirePoints').textContent=empire.toLocaleString(lang);$('rank').textContent=label;
+    $('empireProgress').max=next-current;$('empireProgress').value=empire-current;
+    const hint=`${tr('next')}: ${nextLabel} · ${remaining.toLocaleString(lang)}`;
+    $('nextRank').textContent=hint;$('empireProgress').title=hint;$('empireProgress').setAttribute('aria-valuetext',hint);
+  }
   function announce(text,seconds=3){$('toast').textContent=text;$('toast').hidden=false;toastUntil=elapsed+seconds;}
   function syncRun(){$('score').textContent=`${score.toLocaleString(lang)} / ${FINISH_POINTS.toLocaleString(lang)}`;}
-  function point(){const previous=rankIndex();score++;empire++;syncRun();save('apeJump.empire',empire);if(score>best){best=score;$('best').textContent=best.toLocaleString(lang);save('apeJump.best',best);}syncEmpire();if(rankIndex()>previous){announce(`${tr('milestone')}: ${rankIcons[rankIndex()]} ${rankName(rankIndex())}!`,5);effect('milestone');}}
+  function point(){const previous=rankIndex(),previousPrestige=prestigeLevel();score++;empire++;syncRun();save('apeJump.empire',empire);if(score>best){best=score;$('best').textContent=best.toLocaleString(lang);save('apeJump.best',best);}syncEmpire();if(rankIndex()>previous||prestigeLevel()>previousPrestige){announce(`${tr('milestone')}: ${rankDisplay(rankIndex(),prestigeLevel())}!`,5);effect('milestone');}}
   // All sounds are generated locally with Web Audio. No external music or samples.
   // Unlock audio from trusted user gestures. Never suspend it ourselves: Android
   // browsers may otherwise leave a resume pending after rotation/fullscreen.
