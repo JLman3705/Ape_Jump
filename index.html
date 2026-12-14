@@ -65,7 +65,7 @@
     }
     /* Use the whole visible viewport in landscape, without stretching sprites. */
     .header-links { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; }
-    .header-links .developer { display:inline-flex; align-items:center; border:1px solid #4a6147; background:#29382a; border-radius:7px; padding:5px 9px; color:#fff; font-weight:700; }
+    .header-links a { display:inline-flex; align-items:center; border:1px solid #4a6147; background:#29382a; border-radius:7px; padding:5px 9px; color:#fff; font-weight:700; }
     #fullscreenNotice { color:#f5da73; font-size:12px; }
     main:fullscreen, main.expanded { box-sizing:border-box; width:100%; height:100%; max-width:none; padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left)); gap:4px; }
     main:fullscreen header, main:fullscreen footer, main:fullscreen .empire, main:fullscreen .stage, main.expanded header, main.expanded footer, main.expanded .empire, main.expanded .stage { width:100%; }
@@ -80,7 +80,7 @@
       header { gap:4px; } h1 { font-size:17px; } .scores strong {font-size:15px;} .scores span {font-size:9px;}
       button { min-height:30px; padding:4px 7px; font-size:12px; } .empire { gap:2px 6px; } .empire strong {font-size:13px;} .empire small, footer {font-size:10px;}
       .overlay h2 {font-size:clamp(18px,7dvh,38px);} .overlay p {font-size:clamp(11px,3.5dvh,16px);}
-      .header-links .developer { padding:3px 7px; }
+      .header-links a { padding:3px 7px; }
     }
     /* The fullscreen countdown now protects against the native hint. */
     @media (orientation:landscape) and (pointer:coarse) {
@@ -138,7 +138,7 @@
     header {padding:4px 7px;border:1px solid #9a743d;border-radius:8px;background:linear-gradient(140deg,#332a19,#191e19 45%,#111510);box-shadow:inset 0 1px 0 #f3cb6a44,0 3px 9px #0008;}
     .scores strong {color:#fff4d2;text-shadow:0 1px 3px #000;}
     .scores span {color:#dbc9a5;}
-    button,.controls select,.header-links .developer {background:linear-gradient(#3b3627,#22271e 50%,#161b16);border:1px solid #9b7842;color:#f9edcc;box-shadow:inset 0 1px 0 #e9cd8544,0 2px 4px #0006;}
+    button,.controls select,.header-links a {background:linear-gradient(#3b3627,#22271e 50%,#161b16);border:1px solid #9b7842;color:#f9edcc;box-shadow:inset 0 1px 0 #e9cd8544,0 2px 4px #0006;}
     button:active:not(:disabled){filter:brightness(1.2);}
     .empire {background:linear-gradient(90deg,#251e12,#171d16);padding:4px 8px;border:1px solid #8b6d37;border-radius:7px;color:#f4d58c;box-shadow:0 2px 5px #0006;}
     .empire progress {appearance:none;overflow:hidden;border:1px solid #7c653e;border-radius:10px;background:#0b100d;}
